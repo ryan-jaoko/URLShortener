@@ -69,7 +69,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapGet("/", () => Results.Redirect(corsOrigin));
+app.MapGet("/", () => "Backend is running");
 
 app.MapGet("/{shortCode}", async (string shortCode, AppDbContext db, HttpContext httpContext) =>
 {
