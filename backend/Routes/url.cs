@@ -1,6 +1,10 @@
 using url_shortener.DTO;
-using url_shortener.db;
+using url_shortener.database;
 using url_shortener.base62;
+using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore.Internal;
+using System.Data;
 
 namespace Routes;
 
@@ -8,16 +12,15 @@ public static class Routes
 {
     public static WebApplication MapUrls(this WebApplication app)
     {
-        List<databaseContext> databaseContexts = new();
-
         var urlGroup = app.MapGroup("/api/v1/").WithTags("shortener routes").WithDescription("URL shortener routes");
 
         // Map main look up
         urlGroup.MapGet("/", () => "Hello world group works");
 
         // Create
-        urlGroup.MapPost("/shorten", (ShortenUrlRequest shortenUrl, ILogger<Program> logger) =>
+        urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<databaseContext> databaseFactory) =>
         {
+
             if (!Uri.TryCreate(shortenUrl.url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -26,40 +29,37 @@ public static class Routes
                 });
             }
 
-            databaseContext item = new databaseContext { originalUrl = shortenUrl.url };
-            item.shortCode = Base62.Encode(12345);
-            databaseContexts.Add(item);
+            Urls item = new Urls { OriginalUrl = shortenUrl.url, ShortCode = "" };
+            await using var db = await databaseFactory.CreateDbContextAsync();
+            await db.urls.AddAsync(item);
+            await db.SaveChangesAsync();
+            item.ShortCode = Base62.Encode((ulong)item.Id);
+            await db.SaveChangesAsync();
 
-            var payload = databaseContexts.ToArray();
-
-            logger.LogInformation("Shortened {OriginalUrl} -> {ShortCode} (total: {Count})",
-                item.originalUrl, item.shortCode, payload.Length);
-            return Results.Ok(payload);
+            return Results.Created();
         });
 
 
         //Read 
-        urlGroup.MapGet("/{shortcode}", (string shortcode) =>
+        urlGroup.MapGet("/{shortcode}", async (string shortcode, IDbContextFactory<databaseContext> databaseFactory) =>
         {
-            var match = databaseContexts.Find(x => string.Equals(x.shortCode, shortcode, StringComparison.Ordinal));
-            string originalUrl = string.Empty;
-            if (match is not null)
-            {
-                originalUrl = match.originalUrl;
-            }
-            return Results.Redirect(originalUrl);
+            await using var db = await databaseFactory.CreateDbContextAsync();
+            var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortcode);
+            return match is null ? Results.NoContent() : Results.Redirect(match.OriginalUrl);
         });
 
         // Delete 
 
         urlGroup.MapPut("", () => { });
-        urlGroup.MapDelete("/{shortcode}", (string shortCode) =>
+        urlGroup.MapDelete("/{shortcode}", async (string shortCode, IDbContextFactory<databaseContext> databaseFactory) =>
         {
-            var match = databaseContexts.Find(x => string.Equals(x.shortCode, shortCode, StringComparison.Ordinal));
+            await using var db = await databaseFactory.CreateDbContextAsync();
+            var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortCode);
 
             if (match is not null)
             {
-                databaseContexts.Remove(match);
+                db.urls.Remove(match);
+                await db.SaveChangesAsync();
             }
             return Results.NoContent();
         });
