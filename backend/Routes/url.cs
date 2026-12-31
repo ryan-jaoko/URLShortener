@@ -10,8 +10,8 @@ public static class Routes
 {
     public static WebApplication MapUrls(this WebApplication app)
     {
-        var urlGroup = app.MapGroup("/api/v1/").WithTags("shortener routes").WithDescription("URL shortener routes");
-
+        var apiV1 = app.MapGroup("/api/v1");
+        var urlGroup = apiV1.MapGroup("/Links").WithTags("shortener routes").WithDescription("URL shortener routes").RequireAuthorization();
         // Create
         urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<databaseContext> databaseFactory) =>
         {
@@ -45,7 +45,7 @@ public static class Routes
 
 
         //Edit a url
-        urlGroup.MapPut("/", async (IDbContextFactory<databaseContext> databaseFactory, EditUrlRequest request) =>
+        urlGroup.MapPatch("/{shortcode}", async (string shortCode, IDbContextFactory<databaseContext> databaseFactory, EditUrlRequest request) =>
         {
             if (!Uri.TryCreate(request.newUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
             {
@@ -56,7 +56,7 @@ public static class Routes
             }
             await using var db = await databaseFactory.CreateDbContextAsync();
 
-            var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == request.shortCode);
+            var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortCode);
             if (match is null)
             {
                 return Results.NotFound();
