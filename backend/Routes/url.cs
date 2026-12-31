@@ -40,13 +40,20 @@ public static class Routes
             await using var db = await databaseFactory.CreateDbContextAsync();
             var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortcode);
 
-            return match is null ? Results.NoContent() : Results.Redirect(match.OriginalUrl);
+            return match is null ? Results.NotFound() : Results.Redirect(match.OriginalUrl);
         });
 
 
         //Edit a url
         urlGroup.MapPut("/", async (IDbContextFactory<databaseContext> databaseFactory, EditUrlRequest request) =>
         {
+            if (!Uri.TryCreate(request.newUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    [nameof(request.newUrl)] = ["The string provided is not a valid http or https URL."]
+                });
+            }
             await using var db = await databaseFactory.CreateDbContextAsync();
 
             var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == request.shortCode);
