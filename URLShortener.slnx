@@ -2,7 +2,4 @@
   <Folder Name="/backend/">
     <Project Path="backend/url-shortener.csproj" />
   </Folder>
-  <Folder Name="/url-shortener-api/">
-    <Project Path="url-shortener-api/URLShortener.csproj" />
-  </Folder>
 </Solution>
