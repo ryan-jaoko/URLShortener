@@ -30,7 +30,7 @@ public static class Routes
             item.ShortCode = Base62.Encode((ulong)item.Id);
             await db.SaveChangesAsync();
 
-            return Results.Created();
+            return Results.Created($"/api/v1/{item.ShortCode}", new { item.ShortCode, item.OriginalUrl });
         });
 
 
@@ -45,7 +45,7 @@ public static class Routes
 
 
         //Edit a url
-        urlGroup.MapPut("/{shortcode}", async (IDbContextFactory<databaseContext> databaseFactory, editUrlDto request) =>
+        urlGroup.MapPut("/", async (IDbContextFactory<databaseContext> databaseFactory, EditUrlRequest request) =>
         {
             await using var db = await databaseFactory.CreateDbContextAsync();
 

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-class editUrlDto
+class EditUrlRequest
 {
     [Required]
     public string shortCode { get; set; }
