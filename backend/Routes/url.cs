@@ -4,14 +4,14 @@ using url_shortener.base62;
 using Microsoft.EntityFrameworkCore;
 
 
-namespace Routes;
+namespace LinkEndpoints;
 
-public static class Routes
+public static class LinkEndpoints
 {
     public static WebApplication MapUrls(this WebApplication app)
     {
         var apiV1 = app.MapGroup("/api/v1");
-        var urlGroup = apiV1.MapGroup("/Links").WithTags("shortener routes").WithDescription("URL shortener routes").RequireAuthorization();
+        var urlGroup = apiV1.MapGroup("/Links").WithTags("shortener routes").WithDescription("URL shortener routes").RequireAuthorization("user_routes");
         // Create
         urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<databaseContext> databaseFactory) =>
         {
