@@ -8,3 +8,4 @@ public class ShortenUrlRequest
     [Required]
     public required string url { get; set; }
 }
+

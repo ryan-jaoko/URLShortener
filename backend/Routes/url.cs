@@ -2,9 +2,7 @@ using url_shortener.DTO;
 using url_shortener.database;
 using url_shortener.base62;
 using Microsoft.EntityFrameworkCore;
-using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore.Internal;
-using System.Data;
+
 
 namespace Routes;
 
@@ -14,13 +12,9 @@ public static class Routes
     {
         var urlGroup = app.MapGroup("/api/v1/").WithTags("shortener routes").WithDescription("URL shortener routes");
 
-        // Map main look up
-        urlGroup.MapGet("/", () => "Hello world group works");
-
         // Create
         urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<databaseContext> databaseFactory) =>
         {
-
             if (!Uri.TryCreate(shortenUrl.url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -45,12 +39,30 @@ public static class Routes
         {
             await using var db = await databaseFactory.CreateDbContextAsync();
             var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortcode);
+
             return match is null ? Results.NoContent() : Results.Redirect(match.OriginalUrl);
         });
 
-        // Delete 
 
-        urlGroup.MapPut("", () => { });
+        //Edit a url
+        urlGroup.MapPut("/{shortcode}", async (IDbContextFactory<databaseContext> databaseFactory, editUrlDto request) =>
+        {
+            await using var db = await databaseFactory.CreateDbContextAsync();
+
+            var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == request.shortCode);
+            if (match is null)
+            {
+                return Results.NotFound();
+            }
+
+            match.OriginalUrl = request.newUrl;
+            await db.SaveChangesAsync();
+
+            return Results.NoContent();
+        });
+
+
+        // Delete 
         urlGroup.MapDelete("/{shortcode}", async (string shortCode, IDbContextFactory<databaseContext> databaseFactory) =>
         {
             await using var db = await databaseFactory.CreateDbContextAsync();
