@@ -11,9 +11,9 @@ public static class LinkEndpoints
     public static WebApplication MapUrls(this WebApplication app)
     {
         var apiV1 = app.MapGroup("/api/v1");
-        var urlGroup = apiV1.MapGroup("/Links").WithTags("shortener routes").WithDescription("URL shortener routes").RequireAuthorization("user_routes");
+        var urlGroup = apiV1.MapGroup("/links").WithTags("S").WithDescription("URL shortener routes").RequireAuthorization();
         // Create
-        urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<databaseContext> databaseFactory) =>
+        urlGroup.MapPost("/shorten", async (ShortenUrlRequest shortenUrl, ILogger<Program> logger, IDbContextFactory<ApplicationDbContext> databaseFactory) =>
         {
             if (!Uri.TryCreate(shortenUrl.url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
             {
@@ -35,7 +35,7 @@ public static class LinkEndpoints
 
 
         //Read 
-        urlGroup.MapGet("/{shortcode}", async (string shortcode, IDbContextFactory<databaseContext> databaseFactory) =>
+        urlGroup.MapGet("/{shortcode}", async (string shortcode, IDbContextFactory<ApplicationDbContext> databaseFactory) =>
         {
             await using var db = await databaseFactory.CreateDbContextAsync();
             var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortcode);
@@ -45,7 +45,7 @@ public static class LinkEndpoints
 
 
         //Edit a url
-        urlGroup.MapPatch("/{shortcode}", async (string shortCode, IDbContextFactory<databaseContext> databaseFactory, EditUrlRequest request) =>
+        urlGroup.MapPatch("/{shortcode}", async (string shortCode, IDbContextFactory<ApplicationDbContext> databaseFactory, EditUrlRequest request) =>
         {
             if (!Uri.TryCreate(request.newUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || string.IsNullOrWhiteSpace(uri.Host))
             {
@@ -70,7 +70,7 @@ public static class LinkEndpoints
 
 
         // Delete 
-        urlGroup.MapDelete("/{shortcode}", async (string shortCode, IDbContextFactory<databaseContext> databaseFactory) =>
+        urlGroup.MapDelete("/{shortcode}", async (string shortCode, IDbContextFactory<ApplicationDbContext> databaseFactory) =>
         {
             await using var db = await databaseFactory.CreateDbContextAsync();
             var match = await db.urls.FirstOrDefaultAsync(x => x.ShortCode == shortCode);
